@@ -1,0 +1,19 @@
+#dashboardPresets {
+    width: min(34rem, calc(100% - 2rem));
+    max-height: 85dvh;
+    margin: auto;
+    border: 1px solid var(--border-color, #314053);
+    border-radius: 12px;
+    padding: 1.2rem;
+    background: var(--bg-secondary, #121b27);
+    color: var(--text-primary, #e8eff8);
+}
+#dashboardPresets::backdrop { background: #080e1ace; }
+#dashboardPresets .presets-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+#dashboardPresets .presets-content { display: grid; gap: .8rem; margin-top: 1rem; }
+#dashboardPresets .presets-featured { display: grid; gap: .28rem; padding: .9rem; border: 1px solid var(--accent, #59d9ed); border-radius: 8px; color: inherit; text-decoration: none; }
+#dashboardPresets .presets-featured strong { color: var(--accent, #59d9ed); letter-spacing: .08em; }
+#dashboardPresets .presets-featured span { color: var(--text-secondary, #aabacc); }
+#dashboardPresets .presets-list { display: flex; flex-wrap: wrap; gap: .6rem; }
+#dashboardPresets .presets-list:empty { display: none; }
+#dashboardPresets .presets-list a { text-decoration: none; }

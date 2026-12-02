@@ -23,6 +23,7 @@ from .triage import TriageService, seed_default_keywords
 from .trending import TrendingDetector
 from .config import get_settings
 from .auth import require_admin
+from .cyberdash import router as cyberdash_router
 from .seed import seed_sources
 
 # Configure logging
@@ -256,6 +257,8 @@ app = FastAPI(
 )
 
 # CORS middleware
+app.include_router(cyberdash_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

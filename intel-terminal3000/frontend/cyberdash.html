@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a111d">
+  <title>CYBERDASH | Intel Terminal 3000</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="cyberdash.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <script src="cyberdash.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to dashboard</a>
+  <header class="top">
+    <a class="brand" href="./" data-command-center><span class="mark" aria-hidden="true">◈</span> INTEL TERMINAL <b>3000</b></a>
+    <nav aria-label="Dashboard sections">
+      <a href="#vulnerabilities">Vulnerabilities</a><a href="#telemetry">DDoS</a><a href="#wire">Cyber wire</a><a href="#sources">Sources</a>
+    </nav>
+    <a class="button back" href="./" data-command-center>Command Center</a>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Cyber threat intelligence</p>
+        <h1>CYBER<span>DASH</span></h1>
+        <p>Prioritize known exploited CVEs, track DDoS activity, and follow the cyber wire.</p>
+      </div>
+      <div class="hero-actions">
+        <label for="presets">Dashboard preset</label>
+        <div class="actions"><select id="presets"><option value="">CYBERDASH</option></select><button id="savePreset" type="button">Save as preset</button><button id="removePreset" type="button" hidden>Remove</button></div>
+        <div class="actions"><button id="refresh" type="button">Refresh data</button><span id="refreshStatus" role="status">Loading sources…</span></div>
+      </div>
+    </section>
+    <section class="metrics" aria-label="CISA catalog metrics">
+      <article><span>Known exploited</span><strong id="total">—</strong><small>CISA KEV catalog</small></article>
+      <article><span>Added in 30 days</span><strong id="recent">—</strong><small>Catalog additions</small></article>
+      <article><span>Ransomware use</span><strong id="ransom">—</strong><small>Confirmed by CISA</small></article>
+      <article><span>Due in 14 days</span><strong id="due">—</strong><small>U.S. federal remediation dates</small></article>
+    </section>
+
+    <section class="analysis-grid" aria-label="CISA vulnerability charts">
+      <article class="panel">
+        <header><div><p class="eyebrow">CISA KEV</p><h2>Catalog additions</h2></div><span>Last 12 calendar months</span></header>
+        <div id="trend" class="trend"><p>Loading catalog…</p></div>
+      </article>
+      <article class="panel">
+        <header><div><p class="eyebrow">CISA KEV</p><h2>Most listed vendors</h2></div><span>All catalog entries</span></header>
+        <div id="vendors" class="vendors"><p>Loading catalog…</p></div>
+        <div id="ransomwareChart" class="ransomware-chart"></div>
+      </article>
+    </section>
+
+    <section id="vulnerabilities" class="panel">
+      <header><div><p class="eyebrow">Vulnerability triage</p><h2>CVE explorer</h2></div><span id="kevStatus">Checking CISA…</span></header>
+      <form id="cveFilters" class="filters">
+        <label>Search CISA KEV<input id="query" type="search" maxlength="120" placeholder="CVE ID, vendor, product or weakness"></label>
+        <label>Sector<select id="sector"><option value="">All sectors</option></select></label>
+        <label>Added<select id="period"><option value="0">All dates</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label>
+        <label>Ransomware use<select id="ransomware"><option value="">Any status</option><option value="Known">Known use</option><option value="Unknown">Unknown</option></select></label>
+      </form>
+      <p class="muted">Sector filters match common technology and vendor names in the catalog. Confirm product and version against your inventory. CISA due dates apply to U.S. federal civilian agencies.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Known exploited vulnerability results">
+        <table>
+          <thead><tr><th scope="col">CVE / Details</th><th scope="col">Vendor and product</th><th scope="col">Added</th><th scope="col">Federal due date</th><th scope="col">Ransomware</th></tr></thead>
+          <tbody id="cveRows"><tr><td colspan="5">Loading CISA KEV…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="pager"><button id="previous" type="button" disabled>Previous</button><span id="results" role="status"></span><button id="next" type="button" disabled>Next</button></div>
+
+      <form id="lookup" class="lookup">
+        <label>Look up any CVE<input id="lookupId" type="search" maxlength="28" placeholder="CVE-2021-44228" required></label>
+        <button type="submit">Get CVSS and EPSS</button>
+      </form>
+      <div id="lookupResult" aria-live="polite"></div>
+    </section>
+
+    <section id="telemetry" class="panel">
+      <header><div><p class="eyebrow">Network telemetry</p><h2>DDoS monitoring</h2></div><span id="radarStatus">Checking Radar…</span></header>
+      <div class="radar-data" id="radarData" hidden>
+        <div id="radarMap" aria-label="Cloudflare Radar DDoS destination countries"></div>
+        <div id="radarTargets" class="radar-targets"></div>
+      </div>
+      <p class="muted" id="radarNote">Provider views use separate telemetry and observation windows.</p>
+      <div class="provider-grid">
+        <a href="https://horizon.netscout.com/" target="_blank" rel="noopener noreferrer"><strong>NETSCOUT Threat Horizon</strong><span>Open the interactive DDoS attack map</span></a>
+        <a href="https://radar.cloudflare.com/security/network-layer" target="_blank" rel="noopener noreferrer"><strong>Cloudflare Radar</strong><span>Network-layer DDoS trends and geography</span></a>
+        <a href="https://radar.cloudflare.com/security/application-layer" target="_blank" rel="noopener noreferrer"><strong>Cloudflare application security</strong><span>HTTP DDoS distribution and source networks</span></a>
+      </div>
+    </section>
+
+    <section id="wire" class="panel">
+      <header><div><p class="eyebrow">Intelligence feeds</p><h2>Cyber wire</h2></div><span id="wireStatus">Checking publishers…</span></header>
+      <div class="filters wire-filters">
+        <label>Coverage<select id="group"><option value="">All groups</option><option>News</option><option>Advisories</option><option>Threat labs</option><option>Community</option></select></label>
+        <label>Publisher<select id="publisher"><option value="">All publishers</option></select></label>
+        <label>Search headlines<input id="headlineQuery" type="search" maxlength="120" placeholder="Ransomware, BGP, DDoS…"></label>
+      </div>
+      <div id="headlines" class="headlines"><p>Loading headlines…</p></div>
+      <button id="moreHeadlines" type="button" hidden>More headlines</button>
+    </section>
+
+    <section id="sources" class="panel">
+      <header><div><p class="eyebrow">Publisher coverage</p><h2>Source directory</h2></div><span id="sourceCounts"></span></header>
+      <details id="sourceOptions">
+        <summary>Browse and choose sources for this preset</summary>
+        <p class="muted">All sources are enabled by default. Changes can be saved to a named preset in this browser.</p>
+        <div class="actions"><button id="selectAllSources" type="button">Select all</button><button id="clearSources" type="button">Clear selection</button></div>
+        <div id="sourceChecklist" class="sources-list"></div>
+      </details>
+      <p class="muted">Community posts are unverified leads. Sources without in-page feeds link to their publisher or archive.</p>
+    </section>
+
+    <footer>Vulnerability data from <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV</a>, <a href="https://nvd.nist.gov/">NIST NVD</a> and <a href="https://www.first.org/epss/">FIRST EPSS</a>. Country positions from <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a>.</footer>
+  </main>
+  <dialog id="presetDialog" aria-labelledby="presetTitle">
+    <form id="presetForm">
+      <h2 id="presetTitle">Save CYBERDASH preset</h2>
+      <label>Preset name<input id="presetName" maxlength="60" required></label>
+      <p class="muted">Saves your sector, filters and selected publishers in this browser.</p>
+      <div id="presetError" role="status"></div>
+      <div class="actions"><button type="submit">Save preset</button><button type="button" id="cancelPreset">Cancel</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

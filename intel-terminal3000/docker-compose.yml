@@ -11,6 +11,7 @@ services:
       - "8080:8080"
     environment:
       - DEBUG=false
+      - CLOUDFLARE_RADAR_TOKEN
       - RSS_ENABLED=true
       - GDELT_ENABLED=true
       - REDDIT_ENABLED=true
