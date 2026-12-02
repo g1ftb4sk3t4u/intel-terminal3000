@@ -208,15 +208,9 @@
     }
 
     function wireItems(matchSource = () => true) {
-        const seen = new Set();
         return (sourceData?.sources || []).filter(source => enabled(source) && matchSource(source))
             .flatMap(source => source.headlines.map(headline => ({...headline, source})))
-            .sort((a, b) => (Date.parse(b.published_at) || 0) - (Date.parse(a.published_at) || 0))
-            .filter(item => {
-                if (seen.has(item.url)) return false;
-                seen.add(item.url);
-                return true;
-            });
+            .sort((a, b) => (Date.parse(b.published_at) || 0) - (Date.parse(a.published_at) || 0));
     }
 
     function drawWire() {
@@ -227,19 +221,23 @@
             const searchable = [item.title, item.description, item.source.name].join(' ').toLowerCase();
             return terms.every(term => searchable.includes(term));
         });
-        $('headlines').innerHTML = headlines.length ? headlines.slice(0, headlineLimit).map(item => `
+        const groups = CyberWatch.groupStories(headlines);
+        $('headlines').innerHTML = groups.length ? groups.slice(0, headlineLimit).map(({primary: item, articles}) => `
             <article class="wire-row">
                 <time class="wire-time" datetime="${escape(item.published_at)}">${item.published_at
                     ? `${stamp(item.published_at, wireClock)}<small>${stamp(item.published_at, wireDay)}</small>` : 'Undated'}</time>
                 <span class="wire-source">${escape(item.source.name)}</span>
                 <div class="wire-story">${link(item.url, item.title)}
-                    ${item.source.group === 'Community' ? '<span class="tag review">Unverified lead</span>' : ''}
+                    <span class="tag ${item.source.group === 'Community' ? 'review' : ''}">${escape(CyberWatch.evidence(item.source))}</span>
                     ${item.source.status === 'stale' ? '<span class="tag">Cached</span>' : ''}
-                    ${item.description ? `<p>${escape(item.description)}</p>` : ''}</div>
+                    ${item.description ? `<p>${escape(item.description)}</p>` : ''}
+                    ${articles.length > 1 ? `<details class="story-sources"><summary>${articles.length} linked reports</summary><ul>
+                    ${articles.slice(1).map(article => `<li>${link(article.url, article.source.name)} · ${escape(CyberWatch.evidence(article.source))}
+                      · ${escape(CyberWatch.coverageNote(item, article))}</li>`).join('')}</ul></details>` : ''}</div>
             </article>`).join('')
             : source ? `<p>No matching headlines. ${link(source.url, 'Open ' + source.name)}</p>`
             : `<p>${!sourceData ? renderState.wire === 'pending' ? 'Checking publishers…' : 'Cyber wire is unavailable.' : 'No headlines match these filters.'}</p>`;
-        $('moreHeadlines').hidden = headlines.length <= headlineLimit;
+        $('moreHeadlines').hidden = groups.length <= headlineLimit;
     }
 
     function showTicker() {
@@ -291,12 +289,14 @@
     function drawAreaStories() {
         const match = areaGroups.find(group => group.code === $('areaCountry').value);
         $('areaStories').innerHTML = match ? match.items.slice(0, 6).map(item => `
-            <article>${link(item.url, item.title)}<small>${escape(item.source.name)} · ${day(item.published_at)}</small></article>`).join('') : '';
+            <article>${link(item.url, item.title)}<small>${escape(item.source.name)} · ${day(item.published_at)}</small>
+            <small>${escape(CyberWatch.labels[item.areaRole])} · ${escape(item.areaExcerpt)}</small></article>`).join('') : '';
     }
 
     async function drawOverview() {
         const items = wireItems();
-        tickerItems = items.filter(item => Date.parse(item.published_at) <= Date.now() + 300_000).slice(0, 10);
+        tickerItems = CyberWatch.groupStories(items.filter(item => Date.parse(item.published_at) <= Date.now() + 300_000))
+            .slice(0, 10).map(group => group.primary);
         tickerIndex = 0;
         showTicker();
         if (!sourceData) return;
@@ -307,9 +307,14 @@
             const centers = await countryCenters();
             if (generation !== areaGeneration) return;
             geoMatchers ||= countryMatchers(centers);
+            const role = $('areaRole').value;
             areaGroups = geoMatchers.map(country => ({
                 ...country,
-                items: recent.filter(item => country.patterns.some(pattern => pattern.test(item.title + ' ' + (item.description || '')))),
+                items: recent.flatMap(item => {
+                    const evidence = CyberWatch.locationEvidence(item, country.patterns);
+                    const matched = role || ['impact', 'actor', 'context'].find(value => evidence[value]);
+                    return matched && evidence[matched] ? [{...item, areaRole:matched, areaExcerpt:evidence[matched]}] : [];
+                }),
             })).filter(country => country.items.length).sort((a, b) => b.items.length - a.items.length || a.label.localeCompare(b.label));
             const previous = $('areaCountry').value;
             $('areaCountry').replaceChildren(...areaGroups.map(group => new Option(`${group.label} · ${group.items.length}`, group.code)));
@@ -439,6 +444,7 @@
                 throw new Error('radar');
             }),
         ]);
+        drawWatch();
         refreshPending = false;
         $('refresh').disabled = false;
         $('refreshStatus').textContent = (results.some(result => result.status === 'rejected') ? 'Some sources unavailable · ' : 'Checked · ')
@@ -464,6 +470,7 @@
         drawWire();
         drawOverview();
         drawDirectory();
+        drawWatch();
     }
 
     function storeProfiles(next) {
@@ -490,6 +497,7 @@
     $('moreHeadlines').addEventListener('click', () => { headlineLimit += 18; drawWire(); });
     $('refresh').addEventListener('click', refresh);
     $('areaCountry').addEventListener('change', drawAreaStories);
+    $('areaRole').addEventListener('change', drawOverview);
     $('tickerNext').addEventListener('click', nextTicker);
     $('tickerToggle').addEventListener('click', () => {
         tickerPaused = !tickerPaused;
@@ -515,6 +523,7 @@
         publisherOptions();
         drawWire();
         drawOverview();
+        drawWatch();
     }
     $('sourceChecklist').addEventListener('change', event => {
         if (!event.target.matches('[data-source]')) return;
@@ -569,6 +578,13 @@
         });
     });
 
+    const drawWatch = CyberWatch.init({
+        getItems: wireItems,
+        getKev: () => records || [],
+        getToken: () => sourceData?.fetched_at || (records ? 'catalog' : ''),
+        request, escape, link, day,
+        timestamp: value => stamp(value, time),
+    });
     setProfile(new URLSearchParams(location.search).get('preset'));
     document.querySelectorAll('#sourceOptions button').forEach(button => { button.disabled = true; });
     refresh();

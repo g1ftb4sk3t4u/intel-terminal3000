@@ -219,3 +219,23 @@ dialog form { display: grid; gap: .65rem; }
   #wire .wire-row { grid-template-columns: 3.4rem minmax(0, 1fr); }
   .wire-story { grid-column: 2; }
 }
+
+.watch-vendors { border: 0; padding: 0; margin: 0 0 .6rem; }
+.watch-vendors legend { color: var(--muted); margin-bottom: .35rem; }
+#watchVendors, .watch-vendor-links, .watch-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
+#watchVendors label { display: inline-flex; align-items: center; gap: .3rem; padding: .24rem .55rem; border: 1px solid var(--line); border-radius: 6px; }
+.watch-setup { margin-bottom: .85rem; }
+.watch-setup label { max-width: 35rem; }
+.watch-vendor-links { margin: .55rem 0; }
+.watch-items, .handoff-items { display: grid; gap: .45rem; }
+.watch-item, .handoff-items article { background: #0c1726; border: 1px solid var(--line); border-radius: 7px; padding: .6rem .75rem; }
+.watch-item p, .watch-details p { margin-top: .3rem; color: var(--muted); overflow-wrap: anywhere; }
+.watch-item > a { display: inline-block; margin: .25rem 0; font-weight: 680; overflow-wrap: anywhere; }
+.watch-meta { color: var(--muted); font-size: .82rem; }
+.watch-details { margin-top: .45rem; }
+.watch-details ul { margin: .5rem 0; padding-left: 1.2rem; }
+#watchMore { margin-top: .6rem; }
+.story-sources { margin-top: .38rem; color: var(--muted); font-size: .83rem; }
+.story-sources ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.story-sources li { padding: .15rem 0; }
+#areaRole { margin: .3rem 0 .55rem; }

@@ -6,16 +6,17 @@
   <meta name="theme-color" content="#0a111d">
   <title>CYBERDASH | Intel Terminal 3000</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="cyberdash.css?v=osm-1">
+  <link rel="stylesheet" href="cyberdash.css?v=isp-1">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-  <script src="cyberdash.js?v=osm-1" defer></script>
+  <script src="cyberdash-watch.js?v=isp-1" defer></script>
+  <script src="cyberdash.js?v=isp-1" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to dashboard</a>
   <header class="top">
     <a class="brand" href="./" data-command-center><span class="mark" aria-hidden="true">◈</span> INTEL TERMINAL <b>3000</b></a>
     <nav aria-label="Dashboard sections">
-      <a href="#wire">Cyber wire</a><a href="#areas">Areas of interest</a><a href="#vulnerabilities">Vulnerabilities</a><a href="#telemetry">DDoS</a><a href="#sources">Sources</a>
+      <a href="#ispWatch">ISP Watch</a><a href="#wire">Cyber wire</a><a href="#areas">Areas of interest</a><a href="#vulnerabilities">Vulnerabilities</a><a href="#telemetry">DDoS</a><a href="#sources">Sources</a>
     </nav>
     <a class="button back" href="./" data-command-center>Command Center</a>
   </header>
@@ -41,6 +42,24 @@
       </div>
     </section>
 
+    <section id="ispWatch" class="panel">
+      <header><h2>ISP Watch</h2><span id="watchCount" role="status"></span></header>
+      <fieldset class="watch-vendors"><legend>Vendors</legend><div id="watchVendors"></div></fieldset>
+      <details class="watch-setup">
+        <summary>Edit product keywords and vendor links</summary>
+        <p class="muted">The vendors you select stay in this browser. Product keywords add matches for specific platforms or model names.</p>
+        <label>Additional product keywords<input id="watchTerms" type="text" maxlength="200" placeholder="7750 SR, CCR2116, Junos Evolved"></label>
+        <div id="watchVendorLinks" class="watch-vendor-links"></div>
+      </details>
+      <div id="watchItems" class="watch-items"><p>Loading the network watchlist…</p></div>
+      <button id="watchMore" type="button" hidden>More matches</button>
+    </section>
+
+    <section id="handoff" class="panel">
+      <header><div><h2>Since last check</h2><p id="handoffStatus" class="muted" role="status"></p></div><button id="markReviewed" type="button" disabled>Mark reviewed</button></header>
+      <div id="handoffItems" class="handoff-items"></div>
+    </section>
+
     <section id="wire" class="panel">
       <header><div><p class="eyebrow">Intelligence feeds</p><h2>Cyber wire</h2></div><span id="wireStatus">Checking publishers…</span></header>
       <div class="filters wire-filters">
@@ -54,10 +73,12 @@
 
     <section id="areas" class="panel">
       <header><div><h2>Areas of interest</h2></div><span id="areaStatus">Last 7 days</span></header>
-      <p class="muted">Country mentions in recent headlines and summaries from your selected publishers. A mention can identify a target, an actor, or background context.</p>
+      <p class="muted">Country mentions from the last seven days. Impact and actor filters match wording in the article preview; follow the linked reporting to see the evidence.</p>
       <div class="area-grid">
         <div id="interestMap" aria-label="World map of countries mentioned in cyber news" hidden></div>
         <div class="area-details">
+          <label for="areaRole">Location role</label>
+          <select id="areaRole"><option value="">All mentions</option><option value="impact">Reported impact</option><option value="actor">Reported actor location</option><option value="context">Background mention</option></select>
           <label for="areaCountry">Country in the news</label>
           <select id="areaCountry" disabled><option value="">Checking the wire…</option></select>
           <div id="areaStories"></div>

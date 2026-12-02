@@ -21,6 +21,12 @@ KEV_URL = "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_expl
 
 # ID, group, publisher, coverage, public landing page, optional machine-readable feed.
 SOURCES = [
+    ("ciscopsirt", "Advisories", "Cisco PSIRT", "Cisco product security advisories", "https://sec.cloudapps.cisco.com/security/center/publicationListing.x", "https://sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml"),
+    ("juniperpsirt", "Advisories", "Juniper Security Advisories", "Junos and Juniper product advisories", "https://supportportal.juniper.net/s/knowledge", "https://supportportal.juniper.net/knowledgerss?type=Security"),
+    ("mikrotikpsirt", "Advisories", "MikroTik Security", "RouterOS and MikroTik product advisories", "https://mikrotik.com/supportsec", None),
+    ("nokiapsirt", "Advisories", "Nokia PSIRT", "Nokia product security advisories", "https://www.nokia.com/we-are-nokia/security/product-security-advisory/", None),
+    ("ciscocve", "Advisories", "Cisco IOS XE · NVD", "Public IOS XE records indexed by CIRCL", "https://vulnerability.circl.lu/search?vendor=Cisco&product=IOS%20XE", None),
+    ("nokiacve", "Advisories", "Nokia SR Linux · NVD", "Public SR Linux records indexed by CIRCL", "https://vulnerability.circl.lu/search?vendor=Nokia&product=SR%20Linux", None),
     ("thn", "News", "The Hacker News", "Vulnerabilities and security news", "https://thehackernews.com/", "https://feeds.feedburner.com/TheHackersNews"),
     ("bleep", "News", "BleepingComputer", "Ransomware and patch alerts", "https://www.bleepingcomputer.com/", "https://www.bleepingcomputer.com/feed/"),
     ("securityweek", "News", "SecurityWeek", "Enterprise and infrastructure", "https://www.securityweek.com/", "https://www.securityweek.com/feed/"),
@@ -150,7 +156,7 @@ async def wire_headlines(http, source):
             "type": "reviewed", "per_page": 8, "sort": "published", "direction": "desc",
         })
         return [
-            {"title": item["summary"], "url": item["html_url"], "published_at": item["published_at"], "description": excerpt(item.get("description"))}
+            {"title": item["summary"], "url": item["html_url"], "published_at": item["published_at"], "description": excerpt(item.get("description")), "updated_at": item.get("updated_at")}
             for item in advisories if item.get("summary") and safe_url(item.get("html_url", ""))
         ]
 
@@ -172,6 +178,7 @@ async def wire_headlines(http, source):
         if title and link:
             headlines.append({
                 "title": title[:350], "url": link,
+                "updated_at": datetime(*entry.updated_parsed[:6], tzinfo=timezone.utc).isoformat() if entry.get("updated_parsed") else None,
                 "description": excerpt(entry.get("summary") or (entry.get("content") or [{}])[0].get("value")),
                 "published_at": datetime(*published[:6], tzinfo=timezone.utc).isoformat() if published else None,
             })
@@ -216,6 +223,46 @@ async def wire(response: Response):
     return result
 
 
+def published_advisory(record):
+    authority = record.get("containers", {}).get("cna")
+    if not authority:
+        return None
+
+    affected = []
+    for product in authority.get("affected", []):
+        name = " ".join(value for value in (product.get("vendor"), product.get("product"))
+                        if value and value.lower() not in ("n/a", "unknown"))
+        for version in product.get("versions", []):
+            if not name or version.get("status") != "affected":
+                continue
+            start = version.get("version", "")
+            end = ""
+            if version.get("lessThan"):
+                end = "before " + version["lessThan"]
+            elif version.get("lessThanOrEqual"):
+                end = "through " + version["lessThanOrEqual"]
+            if start == "0":
+                start = ""
+            elif start and end:
+                start = "from " + start
+            changes = ", ".join(f'{step["atLeast"]}: {step["status"]}' for step in version.get("changes", []))
+            range_text = " · ".join(part for part in (start, end, f"status changes: {changes}" if changes else "") if part)
+            if range_text:
+                affected.append({"product": name[:150], "range": range_text[:220]})
+
+    url = next((ref["url"] for ref in authority.get("references", [])
+                if set(ref.get("tags", [])) & {"vendor-advisory", "patch"} and safe_url(ref.get("url", ""))), None)
+    metadata = record.get("cveMetadata", {})
+    return {
+        "authority": authority.get("providerMetadata", {}).get("shortName"),
+        "updated_at": metadata.get("dateUpdated"),
+        "affected": affected[:20],
+        "actions": [excerpt(item["value"]) for item in authority.get("solutions", [])
+                    if item.get("value") and item.get("lang", "en").lower().startswith("en")][:3],
+        "url": url or "https://www.cve.org/CVERecord?id=" + metadata.get("cveId", ""),
+    }
+
+
 @router.get("/lookup")
 async def lookup(response: Response, cve: str = Query(..., min_length=13, max_length=28)):
     cve = cve.upper()
@@ -223,13 +270,16 @@ async def lookup(response: Response, cve: str = Query(..., min_length=13, max_le
         raise HTTPException(422, "Enter a CVE ID such as CVE-2021-44228")
 
     async def load():
+        _, year, sequence = cve.split("-")
+        cve_list = f"https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/{year}/{sequence[:-3]}xxx/{cve}.json"
         async with client() as http:
-            nvd, epss = await asyncio.gather(
+            nvd, epss, published = await asyncio.gather(
                 read_json(http, "https://services.nvd.nist.gov/rest/json/cves/2.0", params={"cveId": cve}),
                 read_json(http, "https://api.first.org/data/v1/epss", params={"cve": cve}),
+                read_json(http, cve_list),
                 return_exceptions=True,
             )
-        if isinstance(nvd, Exception) and isinstance(epss, Exception):
+        if all(isinstance(result, Exception) for result in (nvd, epss, published)):
             raise ValueError("Both scoring sources unavailable")
 
         record = (nvd.get("vulnerabilities") or [{}])[0].get("cve", {}) if isinstance(nvd, dict) else {}
@@ -245,7 +295,8 @@ async def lookup(response: Response, cve: str = Query(..., min_length=13, max_le
                         "source": selected.get("source")}
                 break
         return {
-            "cve": cve, "cvss": cvss, "nvd_available": isinstance(nvd, dict), "nvd_found": bool(record),
+            "cve": cve, "cvss": cvss, "advisory": published_advisory(published) if isinstance(published, dict) else None,
+            "nvd_available": isinstance(nvd, dict), "nvd_found": bool(record),
             "epss_available": isinstance(epss, dict),
             "epss": {"score": score["epss"], "date": score["date"]} if score else None,
         }
