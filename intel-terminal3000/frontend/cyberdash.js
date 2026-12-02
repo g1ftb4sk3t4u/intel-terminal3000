@@ -17,6 +17,9 @@
     const number = new Intl.NumberFormat();
     const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
     const time = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const wireClock = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+    const wireDay = new Intl.DateTimeFormat(undefined, {month: 'short', day: 'numeric'});
+    const refreshInterval = 10 * 60 * 1000;
     const month = new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' });
     const $ = id => document.getElementById(id);
     const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -50,6 +53,16 @@
     let headlineLimit = 18;
     let map;
     let mapMarkers;
+    let tickerItems = [];
+    let tickerIndex = 0;
+    let tickerPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let centersRequest;
+    let geoMatchers;
+    let areaGeneration = 0;
+    let areaGroups = [];
+    let areaMap;
+    let areaMarkers;
+    let lastRefresh = 0;
     let lookupSequence = 0;
     const renderState = { kev: 'pending', wire: 'pending' };
 
@@ -194,28 +207,150 @@
         $('publisher').value = visible.some(source => source.id === filters.publisher) ? filters.publisher : '';
     }
 
-    function drawWire() {
-        const all = sourceData?.sources || [];
-        const source = all.find(item => item.id === $('publisher').value);
-        const terms = filters.headlineQuery.trim().toLowerCase().split(/\s+/);
+    function wireItems(matchSource = () => true) {
         const seen = new Set();
-        const headlines = all.filter(item => enabled(item) && (!filters.group || item.group === filters.group) && (!source || item.id === source.id))
-            .flatMap(item => item.headlines.map(headline => ({...headline, source: item})))
-            .filter(item => terms.every(term => item.title.toLowerCase().includes(term)))
+        return (sourceData?.sources || []).filter(source => enabled(source) && matchSource(source))
+            .flatMap(source => source.headlines.map(headline => ({...headline, source})))
             .sort((a, b) => (Date.parse(b.published_at) || 0) - (Date.parse(a.published_at) || 0))
             .filter(item => {
                 if (seen.has(item.url)) return false;
                 seen.add(item.url);
                 return true;
             });
+    }
+
+    function drawWire() {
+        const source = (sourceData?.sources || []).find(item => item.id === $('publisher').value);
+        const terms = filters.headlineQuery.trim().toLowerCase().split(/\s+/);
+        const headlines = wireItems(publisher => (!filters.group || publisher.group === filters.group)
+            && (!source || publisher.id === source.id)).filter(item => {
+            const searchable = [item.title, item.description, item.source.name].join(' ').toLowerCase();
+            return terms.every(term => searchable.includes(term));
+        });
         $('headlines').innerHTML = headlines.length ? headlines.slice(0, headlineLimit).map(item => `
-            <article><div class="headline-meta"><span>${escape(item.source.name)} · ${day(item.published_at)}</span>
-            ${item.source.group === 'Community' ? '<span class="tag review">Unverified lead</span>' : ''}
-            ${item.source.status === 'stale' ? '<span class="tag">Cached</span>' : ''}</div>
-            <strong>${link(item.url, item.title)}</strong></article>`).join('')
+            <article class="wire-row">
+                <time class="wire-time" datetime="${escape(item.published_at)}">${item.published_at
+                    ? `${stamp(item.published_at, wireClock)}<small>${stamp(item.published_at, wireDay)}</small>` : 'Undated'}</time>
+                <span class="wire-source">${escape(item.source.name)}</span>
+                <div class="wire-story">${link(item.url, item.title)}
+                    ${item.source.group === 'Community' ? '<span class="tag review">Unverified lead</span>' : ''}
+                    ${item.source.status === 'stale' ? '<span class="tag">Cached</span>' : ''}
+                    ${item.description ? `<p>${escape(item.description)}</p>` : ''}</div>
+            </article>`).join('')
             : source ? `<p>No matching headlines. ${link(source.url, 'Open ' + source.name)}</p>`
             : `<p>${!sourceData ? renderState.wire === 'pending' ? 'Checking publishers…' : 'Cyber wire is unavailable.' : 'No headlines match these filters.'}</p>`;
         $('moreHeadlines').hidden = headlines.length <= headlineLimit;
+    }
+
+    function showTicker() {
+        const story = tickerItems[tickerIndex];
+        $('tickerStory').innerHTML = story
+            ? `<span class="ticker-source">${escape(story.source.name)}</span>${link(story.url, story.title)}`
+            : (sourceData ? 'No dated headlines from selected publishers.' : renderState.wire === 'failed' ? 'Cyber wire is unavailable.' : 'Checking publishers…');
+        $('tickerNext').hidden = $('tickerToggle').hidden = tickerItems.length < 2;
+        $('tickerToggle').textContent = tickerPaused ? 'Resume' : 'Pause';
+    }
+
+    function nextTicker() {
+        if (tickerItems.length < 2) return;
+        tickerIndex = (tickerIndex + 1) % tickerItems.length;
+        showTicker();
+    }
+
+    function countryMatchers(centers) {
+        const names = new Intl.DisplayNames(['en'], {type: 'region', fallback: 'none'});
+        const aliases = {
+            US: ['United States', 'US', 'U.S.', 'U.S.A.', 'USA'],
+            GB: ['United Kingdom', 'U.K.', 'UK', 'Britain', 'British'],
+            CN: ['China', 'Chinese'], RU: ['Russia', 'Russian'], IR: ['Iran', 'Iranian'],
+            UA: ['Ukraine', 'Ukrainian'], IL: ['Israel', 'Israeli'], KP: ['North Korea', 'North Korean'],
+            KR: ['South Korea', 'South Korean'], TW: ['Taiwan', 'Taiwanese'], TR: ['Türkiye', 'Turkey', 'Turkish'],
+            CZ: ['Czechia', 'Czech Republic'], AE: ['United Arab Emirates', 'UAE'],
+            PS: ['Palestine', 'Palestinian', 'Gaza', 'West Bank'],
+        };
+        const ambiguous = new Set(['GE', 'JE', 'TD', 'JO', 'VG', 'VI']);
+        return Object.keys(centers).filter(code => !ambiguous.has(code)).flatMap(code => {
+            const label = names.of(code);
+            if (!label) return [];
+            const patterns = (aliases[code] || [label]).map(name => new RegExp(
+                '(^|[^\\p{L}\\p{N}])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^\\p{L}\\p{N}])',
+                /^[A-Z.]{2,}$/.test(name) ? 'u' : 'iu',
+            ));
+            return [{code, label, patterns}];
+        });
+    }
+
+    function countryCenters() {
+        centersRequest ||= fetch('cyberdash-country-centers.json').then(response => {
+            if (!response.ok) throw new Error('Country coordinates unavailable');
+            return response.json();
+        }).catch(error => { centersRequest = undefined; throw error; });
+        return centersRequest;
+    }
+
+    function drawAreaStories() {
+        const match = areaGroups.find(group => group.code === $('areaCountry').value);
+        $('areaStories').innerHTML = match ? match.items.slice(0, 6).map(item => `
+            <article>${link(item.url, item.title)}<small>${escape(item.source.name)} · ${day(item.published_at)}</small></article>`).join('') : '';
+    }
+
+    async function drawOverview() {
+        const items = wireItems();
+        tickerItems = items.filter(item => Date.parse(item.published_at) <= Date.now() + 300_000).slice(0, 10);
+        tickerIndex = 0;
+        showTicker();
+        if (!sourceData) return;
+        const generation = ++areaGeneration;
+        const cutoff = Date.now() - 7 * 86_400_000;
+        const recent = items.filter(item => Date.parse(item.published_at) >= cutoff && Date.parse(item.published_at) <= Date.now() + 300_000);
+        try {
+            const centers = await countryCenters();
+            if (generation !== areaGeneration) return;
+            geoMatchers ||= countryMatchers(centers);
+            areaGroups = geoMatchers.map(country => ({
+                ...country,
+                items: recent.filter(item => country.patterns.some(pattern => pattern.test(item.title + ' ' + (item.description || '')))),
+            })).filter(country => country.items.length).sort((a, b) => b.items.length - a.items.length || a.label.localeCompare(b.label));
+            const previous = $('areaCountry').value;
+            $('areaCountry').replaceChildren(...areaGroups.map(group => new Option(`${group.label} · ${group.items.length}`, group.code)));
+            if (areaGroups.some(group => group.code === previous)) $('areaCountry').value = previous;
+            if (!areaGroups.length) $('areaCountry').add(new Option('No country mentions found', ''));
+            $('areaCountry').disabled = !areaGroups.length;
+            $('areaStatus').textContent = `${areaGroups.length} countries · last 7 days`;
+            drawAreaStories();
+            if (!window.L || !areaGroups.length) {
+                $('interestMap').hidden = true;
+                return;
+            }
+            $('interestMap').hidden = false;
+            if (!areaMap) {
+                areaMap = createMap('interestMap');
+                areaMarkers = L.layerGroup().addTo(areaMap);
+            }
+            areaMap.invalidateSize();
+            areaMarkers.clearLayers();
+            for (const group of areaGroups) {
+                const caption = document.createElement('span');
+                caption.textContent = `${group.label} · ${group.items.length} mentions`;
+                L.circleMarker(centers[group.code], {
+                    radius: Math.min(22, 5 + Math.sqrt(group.items.length) * 3), color: '#58e5cf', fillOpacity: .65,
+                }).bindTooltip(caption).on('click', () => {
+                    $('areaCountry').value = group.code;
+                    drawAreaStories();
+                }).addTo(areaMarkers);
+            }
+        } catch {
+            if (generation === areaGeneration) $('areaStatus').textContent = 'Location data unavailable';
+        }
+    }
+
+    function createMap(id) {
+        const map = L.map(id, {scrollWheelZoom: false, worldCopyJump: true, zoomSnap: 0.5}).setView([22, 0], 1.5);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
+            minZoom: 1, maxZoom: 8,
+        }).addTo(map);
+        return map;
     }
 
     async function drawRadar(data) {
@@ -237,16 +372,10 @@
             return;
         }
         try {
-            const response = await fetch('cyberdash-country-centers.json');
-            if (!response.ok) throw new Error('Country coordinates unavailable');
-            const centers = await response.json();
+            const centers = await countryCenters();
             $('radarMap').hidden = false;
             if (!map) {
-                map = L.map('radarMap', {scrollWheelZoom: false, worldCopyJump: true, zoomSnap: 0.5}).setView([22, 0], 1.5);
-                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', {
-                    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
-                    minZoom: 1, maxZoom: 8,
-                }).addTo(map);
+                map = createMap('radarMap');
                 mapMarkers = L.layerGroup().addTo(map);
             }
             map.invalidateSize();
@@ -269,6 +398,7 @@
     async function refresh() {
         if (refreshPending) return;
         refreshPending = true;
+        lastRefresh = Date.now();
         $('refresh').disabled = true;
         $('refreshStatus').textContent = 'Checking sources…';
         const results = await Promise.allSettled([
@@ -290,14 +420,16 @@
                 sourceData = data;
                 document.querySelectorAll('#sourceOptions button').forEach(button => { button.disabled = false; });
                 renderState.wire = 'ok';
-                $('wireStatus').textContent = 'Feed check · ' + stamp(data.fetched_at, time);
+                $('wireStatus').textContent = (data.stale ? 'Cached feeds' : 'Feeds checked') + ' · ' + stamp(data.fetched_at, time) + ' · Refreshes every 10 min';
                 publisherOptions();
                 drawDirectory();
                 drawWire();
+                drawOverview();
             }).catch(() => {
                 renderState.wire = 'failed';
                 $('wireStatus').textContent = sourceData ? 'Refresh failed · prior headlines' : 'Wire unavailable';
                 drawWire();
+                drawOverview();
                 throw new Error('wire');
             }),
             request('radar').then(drawRadar).catch(() => {
@@ -330,6 +462,7 @@
         publisherOptions();
         drawRows();
         drawWire();
+        drawOverview();
         drawDirectory();
     }
 
@@ -356,6 +489,15 @@
     $('next').addEventListener('click', () => { page++; drawRows(); });
     $('moreHeadlines').addEventListener('click', () => { headlineLimit += 18; drawWire(); });
     $('refresh').addEventListener('click', refresh);
+    $('areaCountry').addEventListener('change', drawAreaStories);
+    $('tickerNext').addEventListener('click', nextTicker);
+    $('tickerToggle').addEventListener('click', () => {
+        tickerPaused = !tickerPaused;
+        $('tickerToggle').textContent = tickerPaused ? 'Resume' : 'Pause';
+    });
+    setInterval(() => {
+        if (!tickerPaused && !document.hidden && !$('ticker').matches(':hover, :focus-within')) nextTicker();
+    }, 8_000);
     $('lookup').addEventListener('submit', event => {
         event.preventDefault();
         lookupCve($('lookupId').value);
@@ -372,6 +514,7 @@
         headlineLimit = 18;
         publisherOptions();
         drawWire();
+        drawOverview();
     }
     $('sourceChecklist').addEventListener('change', event => {
         if (!event.target.matches('[data-source]')) return;
@@ -429,7 +572,9 @@
     setProfile(new URLSearchParams(location.search).get('preset'));
     document.querySelectorAll('#sourceOptions button').forEach(button => { button.disabled = true; });
     refresh();
-    setInterval(() => {
-        if (document.visibilityState === 'visible') refresh();
-    }, 10 * 60 * 1000);
+    function refreshIfDue() {
+        if (!document.hidden && Date.now() - lastRefresh >= refreshInterval) refresh();
+    }
+    setInterval(refreshIfDue, 10_000);
+    document.addEventListener('visibilitychange', refreshIfDue);
 })();

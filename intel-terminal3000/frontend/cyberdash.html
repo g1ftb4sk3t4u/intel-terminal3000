@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#0a111d">
   <title>CYBERDASH | Intel Terminal 3000</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="cyberdash.css">
+  <link rel="stylesheet" href="cyberdash.css?v=wire-1">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-  <script src="cyberdash.js" defer></script>
+  <script src="cyberdash.js?v=wire-1" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to dashboard</a>
   <header class="top">
     <a class="brand" href="./" data-command-center><span class="mark" aria-hidden="true">◈</span> INTEL TERMINAL <b>3000</b></a>
     <nav aria-label="Dashboard sections">
-      <a href="#vulnerabilities">Vulnerabilities</a><a href="#telemetry">DDoS</a><a href="#wire">Cyber wire</a><a href="#sources">Sources</a>
+      <a href="#wire">Cyber wire</a><a href="#areas">Areas of interest</a><a href="#vulnerabilities">Vulnerabilities</a><a href="#telemetry">DDoS</a><a href="#sources">Sources</a>
     </nav>
     <a class="button back" href="./" data-command-center>Command Center</a>
   </header>
@@ -32,6 +32,39 @@
         <div class="actions"><button id="refresh" type="button">Refresh data</button><span id="refreshStatus" role="status">Loading sources…</span></div>
       </div>
     </section>
+    <section id="ticker" class="ticker" aria-label="Latest cyber headlines">
+      <strong class="ticker-label">LATEST</strong>
+      <div id="tickerStory">Checking publishers…</div>
+      <div class="ticker-controls">
+        <button id="tickerToggle" type="button" hidden>Pause</button>
+        <button id="tickerNext" type="button" hidden>Next</button>
+      </div>
+    </section>
+
+    <section id="wire" class="panel">
+      <header><div><p class="eyebrow">Intelligence feeds</p><h2>Cyber wire</h2></div><span id="wireStatus">Checking publishers…</span></header>
+      <div class="filters wire-filters">
+        <label>Coverage<select id="group"><option value="">All groups</option><option>News</option><option>Advisories</option><option>Threat labs</option><option>Community</option></select></label>
+        <label>Publisher<select id="publisher"><option value="">All publishers</option></select></label>
+        <label>Search the wire<input id="headlineQuery" type="search" maxlength="120" placeholder="Ransomware, BGP, DDoS…"></label>
+      </div>
+      <div id="headlines" class="headlines"><p>Loading headlines…</p></div>
+      <button id="moreHeadlines" type="button" hidden>More headlines</button>
+    </section>
+
+    <section id="areas" class="panel">
+      <header><div><h2>Areas of interest</h2></div><span id="areaStatus">Last 7 days</span></header>
+      <p class="muted">Country mentions in recent headlines and summaries from your selected publishers. A mention can identify a target, an actor, or background context.</p>
+      <div class="area-grid">
+        <div id="interestMap" aria-label="World map of countries mentioned in cyber news" hidden></div>
+        <div class="area-details">
+          <label for="areaCountry">Country in the news</label>
+          <select id="areaCountry" disabled><option value="">Checking the wire…</option></select>
+          <div id="areaStories"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="metrics" aria-label="CISA catalog metrics">
       <article><span>Known exploited</span><strong id="total">—</strong><small>CISA KEV catalog</small></article>
       <article><span>Added in 30 days</span><strong id="recent">—</strong><small>Catalog additions</small></article>
@@ -87,17 +120,6 @@
         <a href="https://radar.cloudflare.com/security/network-layer" target="_blank" rel="noopener noreferrer"><strong>Cloudflare Radar</strong><span>Network-layer DDoS trends and geography</span></a>
         <a href="https://radar.cloudflare.com/security/application-layer" target="_blank" rel="noopener noreferrer"><strong>Cloudflare application security</strong><span>HTTP DDoS distribution and source networks</span></a>
       </div>
-    </section>
-
-    <section id="wire" class="panel">
-      <header><div><p class="eyebrow">Intelligence feeds</p><h2>Cyber wire</h2></div><span id="wireStatus">Checking publishers…</span></header>
-      <div class="filters wire-filters">
-        <label>Coverage<select id="group"><option value="">All groups</option><option>News</option><option>Advisories</option><option>Threat labs</option><option>Community</option></select></label>
-        <label>Publisher<select id="publisher"><option value="">All publishers</option></select></label>
-        <label>Search headlines<input id="headlineQuery" type="search" maxlength="120" placeholder="Ransomware, BGP, DDoS…"></label>
-      </div>
-      <div id="headlines" class="headlines"><p>Loading headlines…</p></div>
-      <button id="moreHeadlines" type="button" hidden>More headlines</button>
     </section>
 
     <section id="sources" class="panel">

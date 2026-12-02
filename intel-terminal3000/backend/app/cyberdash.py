@@ -3,6 +3,7 @@
 import asyncio
 from collections import OrderedDict
 from datetime import datetime, timezone
+from html import unescape
 import logging
 import os
 import re
@@ -125,6 +126,14 @@ async def kev(response: Response):
     return {**result, "stale": stale}
 
 
+def excerpt(value):
+    value = re.sub(r"<(script|style)\b[^>]*>[\s\S]*?</\1\s*>", " ", value or "", flags=re.I)
+    value = " ".join(unescape(re.sub(r"<[^>]+>", " ", value)).split())
+    if len(value) <= 280:
+        return value
+    return value[:277].rsplit(" ", 1)[0] + "…"
+
+
 async def wire_headlines(http, source):
     source_id, _, _, _, _, feed = source
     if source_id == "hn":
@@ -133,7 +142,7 @@ async def wire_headlines(http, source):
         })
         return [
             {"title": item["title"], "url": "https://news.ycombinator.com/item?id=" + item["objectID"],
-             "published_at": item["created_at"]}
+             "published_at": item["created_at"], "description": excerpt(item.get("story_text"))}
             for item in data["hits"] if item.get("title") and item["objectID"].isdigit()
         ]
     if source_id == "ghsa":
@@ -141,7 +150,7 @@ async def wire_headlines(http, source):
             "type": "reviewed", "per_page": 8, "sort": "published", "direction": "desc",
         })
         return [
-            {"title": item["summary"], "url": item["html_url"], "published_at": item["published_at"]}
+            {"title": item["summary"], "url": item["html_url"], "published_at": item["published_at"], "description": excerpt(item.get("description"))}
             for item in advisories if item.get("summary") and safe_url(item.get("html_url", ""))
         ]
 
@@ -156,16 +165,17 @@ async def wire_headlines(http, source):
     if not parsed.version:
         raise ValueError("Source did not return RSS or Atom")
     headlines = []
-    for entry in parsed.entries[:8]:
+    for entry in parsed.entries:
         link = safe_url(entry.get("link", ""))
         title = entry.get("title")
         published = entry.get("published_parsed") or entry.get("updated_parsed")
         if title and link:
             headlines.append({
                 "title": title[:350], "url": link,
+                "description": excerpt(entry.get("summary") or (entry.get("content") or [{}])[0].get("value")),
                 "published_at": datetime(*published[:6], tzinfo=timezone.utc).isoformat() if published else None,
             })
-    return headlines
+    return sorted(headlines, key=lambda item: item["published_at"] or "", reverse=True)[:8]
 
 
 @router.get("/wire")
@@ -201,7 +211,7 @@ async def wire(response: Response):
             data = await asyncio.gather(*(source_result(http, source) for source in SOURCES))
         return {"sources": data, "fetched_at": timestamp()}
 
-    result, _ = await cached("wire", "wire", 600, load)
+    result, _ = await cached("wire", "wire", 585, load)
     response.headers["Cache-Control"] = "public, max-age=60"
     return result
 
