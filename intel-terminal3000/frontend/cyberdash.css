@@ -200,6 +200,9 @@ dialog form { display: grid; gap: .65rem; }
 
 .area-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .85rem; }
 #interestMap { min-height: 22rem; background: #0c1726; border-radius: 8px; }
+#interestMap .leaflet-tile-pane, #radarMap .leaflet-tile-pane {
+  filter: invert(.9) hue-rotate(180deg) saturate(.7) brightness(.76);
+}
 .area-details { min-width: 0; grid-column: -2 / -1; }
 .area-details select { margin: .32rem 0 .5rem; }
 #areaStories article { padding: .5rem 0; border-bottom: 1px solid var(--line); }

@@ -346,8 +346,8 @@
 
     function createMap(id) {
         const map = L.map(id, {scrollWheelZoom: false, worldCopyJump: true, zoomSnap: 0.5}).setView([22, 0], 1.5);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
             minZoom: 1, maxZoom: 8,
         }).addTo(map);
         return map;
