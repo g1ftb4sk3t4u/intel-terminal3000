@@ -141,7 +141,7 @@
     }
 
     async function request(path) {
-        const response = await fetch('/api/cyberdash/' + path, {cache: 'no-cache', signal: AbortSignal.timeout(25000)});
+        const response = await fetch(new URL('api/cyberdash/' + path, window.location.href), {cache: 'no-cache', signal: AbortSignal.timeout(25000)});
         if (!response.ok) throw new Error('Data source returned HTTP ' + response.status);
         return response.json();
     }
