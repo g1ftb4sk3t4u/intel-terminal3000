@@ -2586,6 +2586,7 @@ function updateDashboardSelector() {
     if (state.dashboards.length === 0) {
         selector.innerHTML = '<option value="default">Default Dashboard</option>';
     }
+    selector.add(new Option('CYBERDASH', 'cyberdash'));
 }
 
 async function deleteDashboard() {
@@ -2624,6 +2625,11 @@ async function deleteDashboard() {
 }
 
 async function loadDashboard(dashboardId) {
+    if (dashboardId === 'cyberdash') {
+        updateDashboardSelector();
+        window.location.assign('cyberdash.html');
+        return;
+    }
     const dashboard = state.dashboards.find(d => d.id == dashboardId);
     if (dashboard) {
         state.currentDashboard = dashboard;

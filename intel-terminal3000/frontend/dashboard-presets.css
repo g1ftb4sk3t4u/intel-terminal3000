@@ -17,3 +17,9 @@
 #dashboardPresets .presets-list { display: flex; flex-wrap: wrap; gap: .6rem; }
 #dashboardPresets .presets-list:empty { display: none; }
 #dashboardPresets .presets-list a { text-decoration: none; }
+
+.intel-workspace-controls .intel-dashboard-switcher {
+    display: grid;
+    margin-right: auto;
+}
+.intel-dashboard-switcher > span { font-size: .65rem; }

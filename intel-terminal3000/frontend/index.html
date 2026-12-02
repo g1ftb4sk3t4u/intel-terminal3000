@@ -15,7 +15,7 @@
     
     <!-- Styles -->
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="dashboard-presets.css?v=1">
+    <link rel="stylesheet" href="dashboard-presets.css?v=2">
 </head>
 <body>
     <div id="app">
@@ -90,6 +90,7 @@
                 </select>
                 <select id="dashboardSelector" onchange="loadDashboard(this.value)">
                     <option value="default">Default Dashboard</option>
+                    <option value="cyberdash">CYBERDASH</option>
                 </select>
                 <button class="btn btn-icon btn-danger admin-only" onclick="deleteDashboard()" title="Delete Dashboard">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -181,7 +182,7 @@
 
     <script src="admin-key.js"></script>
     <script src="settings.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=dashboard-menu-1"></script>
     <script src="dashboard-presets.js?v=1" defer></script>
     <div id="criticalTicker" class="critical-ticker" style="display:none;bottom:0;top:auto;"></div>
 

@@ -18,7 +18,14 @@
         wrapper.className = 'intel-dashboard-switcher';
         wrapper.innerHTML = '<span>Dashboard</span>';
         wrapper.appendChild(selector);
-        search.after(wrapper);
+        const workspaceControls = document.querySelector('.intel-workspace-controls');
+        const compact = window.matchMedia('(max-width: 1180px)');
+        const placeSwitcher = () => {
+            if (compact.matches && workspaceControls) workspaceControls.prepend(wrapper);
+            else search.after(wrapper);
+        };
+        placeSwitcher();
+        compact.addEventListener('change', placeSwitcher);
     }
 
     function installUtilityButtons() {
