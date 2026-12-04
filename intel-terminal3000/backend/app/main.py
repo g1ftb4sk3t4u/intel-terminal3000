@@ -24,6 +24,7 @@ from .trending import TrendingDetector
 from .config import get_settings
 from .auth import require_admin
 from .cyberdash import router as cyberdash_router
+from . import fusion
 from .seed import seed_sources
 
 # Configure logging
@@ -238,6 +239,18 @@ async def lifespan(app: FastAPI):
         id='trending_detection',
         replace_existing=True,
     )
+    if fusion.enabled():
+        try:
+            await asyncio.to_thread(fusion.initialize)
+        except OSError:
+            logger.exception("INTEL FUSION data directory is unavailable")
+        except fusion.sqlite3.Error:
+            logger.exception("INTEL FUSION database is unavailable")
+        else:
+            scheduler.add_job(
+                fusion.collect_due, "interval", seconds=30, id="fusion_collect",
+                next_run_time=fusion.now(), replace_existing=True, coalesce=True, max_instances=1,
+            )
     scheduler.start()
     logger.info("Background scheduler started (fetch + trending)")
     
@@ -258,6 +271,7 @@ app = FastAPI(
 
 # CORS middleware
 app.include_router(cyberdash_router)
+app.include_router(fusion.router)
 
 app.add_middleware(
     CORSMiddleware,

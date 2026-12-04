@@ -2587,6 +2587,7 @@ function updateDashboardSelector() {
         selector.innerHTML = '<option value="default">Default Dashboard</option>';
     }
     selector.add(new Option('CYBERDASH', 'cyberdash'));
+    selector.add(new Option('INTEL FUSION', 'intel-fusion'));
 }
 
 async function deleteDashboard() {
@@ -2625,6 +2626,11 @@ async function deleteDashboard() {
 }
 
 async function loadDashboard(dashboardId) {
+    if (dashboardId === 'intel-fusion') {
+        updateDashboardSelector();
+        window.location.assign('intel-fusion.html');
+        return;
+    }
     if (dashboardId === 'cyberdash') {
         updateDashboardSelector();
         window.location.assign('cyberdash.html');

@@ -1,0 +1,42 @@
+.fusion-head { display: flex; flex-wrap: wrap; gap: 1.5rem; padding: .85rem max(1rem, calc((100vw - 1500px) / 2)); border-bottom: 1px solid var(--line); background: var(--surface); }
+.fusion-main { max-width: 1500px; padding: clamp(1rem, 3vw, 2.2rem); margin: auto; }
+.fusion-main h1 { font: 800 clamp(2.2rem, 6vw, 4.9rem)/1.15 var(--mono); letter-spacing: -.07em; margin: 0 0 1rem; }
+.fusion-main h1 span { color: var(--accent); }
+.fusion-toolbar { display: flex; flex-wrap: wrap; gap: .55rem; align-items: end; margin-block: .75rem; }
+.fusion-toolbar label { flex: 0 1 19rem; }
+#status { min-height: 1.6rem; color: var(--muted); }
+.fusion-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.fusion-widget { display: flex; flex-direction: column; min-width: 0; min-height: 200px; height: var(--widget-height); grid-column: span var(--widget-width); background: var(--surface); border: 1px solid var(--line); border-radius: .55rem; overflow: hidden; }
+.fusion-widget > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem; padding: .65rem; border-bottom: 1px solid var(--line); }
+.fusion-widget h2 { font-size: 1.05rem; }
+.fusion-widget .widget-tools { display: flex; gap: .25rem; }
+.widget-tools button { min-height: 1.8rem; padding: .15rem .35rem; }
+.fusion-widget [draggable] { cursor: grab; }
+.fusion-widget.fusion-drop { outline: 2px dashed var(--accent); }
+.fusion-body { padding: .65rem; overflow: auto; flex: 1; scrollbar-gutter: stable; overflow-wrap: anywhere; }
+.fusion-row { padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.fusion-row p { margin: .25rem 0; }
+.fusion-meta { display: block; color: var(--muted); font: .76rem/1.5 var(--mono); }
+.fusion-urgent { color: var(--warm); }
+.fusion-notice { margin: .75rem 0; padding: .55rem; border: 1px solid var(--warm); }
+.fusion-map { height: 100%; min-height: 160px; }
+.fusion-table { border-collapse: collapse; width: 100%; font-size: .87rem; }
+.fusion-table td, .fusion-table th { padding: .45rem .25rem; text-align: left; border-bottom: 1px solid var(--line); }
+.fusion-chart { display: grid; grid-template-columns: minmax(6rem, auto) 1fr auto; align-items: center; gap: .45rem; margin: .55rem 0; }
+.fusion-chart meter { width: 100%; accent-color: var(--accent); }
+dialog { width: min(50rem, calc(100% - 2rem)); max-height: 90vh; overflow: auto; padding: 1.2rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--surface); color: var(--text); }
+dialog::backdrop { background: #06111cbd; }
+dialog label, dialog details, dialog fieldset { margin-block: .55rem; }
+dialog textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: .55rem; font: inherit; }
+.fusion-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .75rem; }
+#widget-choices { border: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: .65rem; }
+#widget-choices label { display: flex; align-items: center; gap: .3rem; margin: .2rem; }
+#form-error { color: var(--warm); }
+@media (max-width: 850px) {
+  .fusion-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fusion-widget { grid-column: span min(var(--widget-width), 2); }
+}
+@media (max-width: 560px) {
+  .fusion-grid, .fusion-fields { grid-template-columns: 1fr; }
+  .fusion-widget { grid-column: auto; }
+}

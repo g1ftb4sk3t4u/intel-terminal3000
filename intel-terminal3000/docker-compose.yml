@@ -12,6 +12,9 @@ services:
     environment:
       - DEBUG=false
       - CLOUDFLARE_RADAR_TOKEN
+      - FUSION_READ_TOKEN
+      - FUSION_EDITOR_TOKEN
+      - FUSION_DB_PATH=/app/data/intel-fusion.sqlite3
       - RSS_ENABLED=true
       - GDELT_ENABLED=true
       - REDDIT_ENABLED=true

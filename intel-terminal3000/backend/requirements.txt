@@ -33,3 +33,6 @@ websockets==12.0
 
 # GDELT API
 gdeltdoc==1.4.0           # GDELT document search
+
+# INTEL FUSION PDF reports
+reportlab==4.4.9
