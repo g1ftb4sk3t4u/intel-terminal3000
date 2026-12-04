@@ -40,13 +40,17 @@
     async function api(path, method = 'GET', body) {
         const response = await fetch(new URL('api/fusion/v1/' + path, location.href), {
             method, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000),
-            headers: {Authorization: 'Bearer ' + state.token, ...(body ? {'Content-Type': 'application/json'} : {})},
+            headers: {
+                ...(state.token ? {Authorization: 'Bearer ' + state.token} : {}),
+                ...(path === 'session' ? {'X-Fusion-Session': '1'} : {}),
+                ...(body ? {'Content-Type': 'application/json'} : {}),
+            },
             body: body ? JSON.stringify(body) : undefined,
         });
         if (!response.ok) {
             const payload = await response.json().catch(() => ({}));
             const detail = Array.isArray(payload.detail) ? payload.detail.map(item => item.msg).join(' · ') : payload.detail;
-            throw Error(detail || 'Request failed (' + response.status + ')');
+            throw Object.assign(Error(detail || 'Request failed (' + response.status + ')'), {status: response.status});
         }
         if (response.status === 204) return null;
         const type = response.headers.get('content-type') || '';
@@ -396,23 +400,45 @@
         controls();
     }
 
+    async function openDashboard(result) {
+        state.dashboards = result.dashboards;
+        state.widgets = result.widgets;
+        state.editable = result.can_edit;
+        byId('unlock').hidden = true;
+        byId('workspace').hidden = false;
+        controls();
+        await refresh();
+    }
+
     byId('unlock').addEventListener('submit', event => {
         event.preventDefault();
+        const remember = event.currentTarget.elements.remember.checked;
         const field = event.currentTarget.elements.token;
-        state.token = field.value;
+        state.token = field.value.trim();
         field.value = '';
         void safe(async () => {
             const result = await api('dashboards');
-            state.dashboards = result.dashboards;
-            state.widgets = result.widgets;
-            state.editable = result.can_edit;
-            byId('unlock').hidden = true;
-            byId('workspace').hidden = false;
-            controls();
-            await refresh();
+            if (remember) {
+                await api('session', 'POST');
+                state.token = '';
+            }
+            await openDashboard(result);
         });
     });
-    byId('lock').onclick = () => location.reload();
+    byId('lock').onclick = () => void safe(async () => {
+        if (location.pathname.startsWith('/intel3000/')) await api('session', 'DELETE');
+        location.reload();
+    });
+    if (location.pathname.startsWith('/intel3000/')) {
+        void safe(async () => {
+            try {
+                const result = await api('dashboards');
+                if (!state.token) await openDashboard(result);
+            } catch (error) {
+                if (error.status !== 401) throw error;
+            }
+        });
+    }
     byId('dashboard').onchange = event => {
         state.selected = event.target.value;
         state.data = null;
