@@ -184,6 +184,7 @@
             parent.append(row, advance);
             const details = element('details');
             details.append(element('summary', 'Browse recent headlines'));
+            details.open = true;
             renderList(details, data.items.slice(1), 'No additional reports.');
             parent.append(details);
         },
@@ -197,7 +198,7 @@
         delta(parent, data) {
             parent.append(element('strong', data.unique_reports + ' unique reports · ' + data.updates + ' updates'),
                 element('p', data.unverified + ' unverified leads', 'fusion-meta'),
-                element('p', date(data.since) + ' to ' + date(data.through), 'fusion-meta'));
+                element('p', (data.window === 'recent' ? 'Collected ' : 'Changes from ') + date(data.since) + ' to ' + date(data.through), 'fusion-meta'));
             if (!data.first_collection) empty(parent, 'Collection has yet to record reports.');
             else if (data.first_collection > data.since) empty(parent, 'Partial window. Collection history starts ' + date(data.first_collection) + '.');
         },
@@ -228,7 +229,7 @@
         health(parent) {
             const config = active();
             const customUrls = new Set(config.custom_feeds.map(feed => feed.url));
-            const sources = state.sources.filter(source => source.group === 'Custom' ? customUrls.has(source.url)
+            const sources = state.sources.filter(source => source.group === 'Custom' ? config.id === 'overview' || customUrls.has(source.url)
                 : !config.sources.length || config.sources.includes(source.id));
             for (const source of sources) {
                 const row = element('div', null, 'fusion-row');

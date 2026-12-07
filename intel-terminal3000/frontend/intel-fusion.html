@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="intel-fusion.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
-  <script src="intel-fusion.js?v=reader-session-1" defer></script>
+  <script src="intel-fusion.js?v=recent-collection-1" defer></script>
 </head>
 <body>
   <header class="fusion-head">
@@ -26,7 +26,7 @@
     <section id="workspace" hidden>
       <div class="fusion-toolbar">
         <label>Dashboard <select id="dashboard"></select></label>
-        <label>Delta window <select id="window"><option value="10m">10 minutes</option><option value="1h">1 hour</option><option value="6h">6 hours</option><option value="24h" selected>24 hours</option><option value="7d">7 days</option></select></label>
+        <label>Report view <select id="window"><option value="recent" selected>Recent collection (7 days)</option><option value="10m">Changes · 10 minutes</option><option value="1h">Changes · 1 hour</option><option value="6h">Changes · 6 hours</option><option value="24h">Changes · 24 hours</option><option value="7d">Changes · 7 days</option></select></label>
         <button id="refresh">Refresh</button>
         <button id="pdf">Download PDF</button>
         <button id="lock">Lock</button>
